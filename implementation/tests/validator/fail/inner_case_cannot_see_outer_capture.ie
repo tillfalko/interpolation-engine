@@ -1,0 +1,13 @@
+.. The outer case binds {1} and {2}; the inner case binds only {1}. Each capturing construct is its
+.. own capture scope, so inside the inner branch {2} is cleared — reading it is rejected.
+outer = "a,b"
+{outer} ?(
+    "*,*" : {
+        inner = x
+        {inner} ?(
+            "*" : print(text = "{1} {2}")
+            "y" : { }
+        )
+    }
+    "*" : { }
+)

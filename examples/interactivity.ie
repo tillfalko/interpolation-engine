@@ -1,0 +1,14 @@
+name = user_input(
+    prompt = """
+        Hey! What's your name?
+        > 
+    """
+)
+time = user_choice(description = 'What time is it?', list = [Morning, Noon, Evening, Night])
+greeting = "{time}" @(
+    Morning: 'Well, I wish you a good morning, {name}.'
+    Noon: 'Well, {name}, I hope you have a great day.'
+    Evening: 'Nice to meet you, {name}. I hope today was a good day for you.'
+    Night: 'Good night!'
+)
+print(text = '{greeting}')

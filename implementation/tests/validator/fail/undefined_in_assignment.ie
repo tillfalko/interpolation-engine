@@ -1,0 +1,3 @@
+.. `ghost` is interpolated in an assignment value (a strict context) and assigned nowhere.
+x = "prefix {ghost} suffix"
+print(text = "{x}")

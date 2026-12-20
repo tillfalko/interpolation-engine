@@ -1,0 +1,10 @@
+.. The disciplined resume pattern: seed the persisted key once at the top, then read and update
+.. it inside the loop. On a resumed run the restored order index skips this seed line, so a loaded
+.. value is preserved — but statically it is plainly assigned before any read.
+memory = "nothing learned yet"
+loop {
+    note = user_input(prompt = "add a note: ")
+    memory = "{memory}\n- {note}"
+    print(text = "{memory}")
+}
+save_states()

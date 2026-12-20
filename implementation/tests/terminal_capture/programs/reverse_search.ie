@@ -1,0 +1,3 @@
+first = user_input(prompt = '> ')
+second = user_input(prompt = '> ')
+save_states()

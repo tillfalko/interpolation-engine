@@ -1,0 +1,501 @@
+Modifications to Breeze-TTS-2.cpp (https://github.com/HoppouAI/Breeze-TTS-2.cpp), which is
+licensed under the Apache License, Version 2.0. This patch changes files of that project; the
+changed files remain under the Apache License, Version 2.0.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dabfa8f..6ae30f3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -60,6 +60,9 @@ set(BREEZE_SOURCES
+ add_library(breeze_core STATIC ${BREEZE_SOURCES})
+ target_include_directories(breeze_core PUBLIC include)
+ target_link_libraries(breeze_core PUBLIC ggml)
++if(BREEZE_CUDA)
++    target_compile_definitions(breeze_core PRIVATE BREEZE_HAS_CUDA)
++endif()
+ 
+ # make mingw binaries self contained so they do not pick up stray runtime DLLs
+ if(MINGW)
+diff --git a/docs/c-api.md b/docs/c-api.md
+index dd405df..565df93 100644
+--- a/docs/c-api.md
++++ b/docs/c-api.md
+@@ -27,6 +27,12 @@ An opaque handle holding the loaded model, the compute backend and the
+ tokenizer. Creating one allocates several gigabytes, so create it once and keep
+ it for the lifetime of the process.
+ 
++### `breeze_voice`
++
++A reference clip already encoded by `breeze_voice_encode`. Passing it as a request's `voice` skips
++the encode, which is most of the wait before the first audio. It holds only codes and the
++transcript, so one voice can serve any number of requests and contexts.
++
+ ### `breeze_audio_cb`
+ 
+ ```c
+@@ -60,13 +66,16 @@ typedef struct {
+     int   top_k;
+     float top_p;
+     float repetition_penalty;
++    const breeze_voice * voice;
++    const breeze_voice * previous;
++    breeze_voice ** spoken;
+ } breeze_request;
+ ```
+ 
+ | Field | Meaning |
+ | --- | --- |
+ | `text` | The text to speak. Required. UTF-8. |
+-| `instruction` | Voice description or delivery direction. `NULL` uses `Speak clearly and naturally.` |
++| `instruction` | Voice description or delivery direction. `NULL` uses `Speak clearly and naturally.` An empty string clones with no instruction, the reference implementation's plain clone. |
+ | `ref_text` | Exact transcript of `ref_audio`. Required when cloning, otherwise `NULL`. |
+ | `ref_audio` | Mono reference samples at the model sample rate, or `NULL`. |
+ | `ref_audio_len` | Number of floats in `ref_audio`. |
+@@ -78,6 +87,9 @@ typedef struct {
+ | `top_k` | Sampling top-k. `0` keeps the model default. |
+ | `top_p` | Sampling top-p. `0` keeps the model default. |
+ | `repetition_penalty` | Repetition penalty. `0` keeps the model default. |
++| `voice` | An encoded reference from `breeze_voice_encode`, or `NULL`. When set it replaces `ref_audio` and `ref_text`. |
++| `previous` | What the previous call spoke, as its `spoken` returned it, or `NULL`. The text is generated as the continuation of that piece, which follows the reference as an earlier turn, so delivery carries across separately generated sentences. Needs a reference. |
++| `spoken` | Where to store a `breeze_voice` holding this call's text and generated codes (its last piece when the text was split), or `NULL`. Receives `NULL` when generation was stopped. Free it with `breeze_voice_free`. Setting `previous` or `spoken` also chains the pieces of a split text the same way. |
+ 
+ Zero initialise the struct before filling it so future fields default sanely:
+ 
+@@ -92,6 +104,18 @@ Supplying `ref_audio` without `ref_text` (or the reverse) is rejected.
+ 
+ ## Functions
+ 
++### `breeze_set_log`
++
++```c
++typedef void (*breeze_log_cb)(int level, const char * text, void * user);
++void breeze_set_log(breeze_log_cb cb, void * user);
++```
++
++Sends every message ggml prints (device setup, model load, warnings, errors) to `cb` instead of
++stderr. `level` follows `enum ggml_log_level`: 1 debug, 2 info, 3 warn, 4 error, 5 continues the
++previous message. `NULL` restores the default. Call it before `breeze_init` to catch the device and
++load messages.
++
+ ### `breeze_init`
+ 
+ ```c
+@@ -103,6 +127,17 @@ CPU if no device is usable, or `0` to force CPU.
+ 
+ Returns `NULL` on failure; call `breeze_last_error` for the reason.
+ 
++### `breeze_init_on`
++
++```c
++breeze_context * breeze_init_on(const char * gguf_path, int use_gpu, const char * pci_bus_id);
++```
++
++As `breeze_init`, on the CUDA device at `pci_bus_id`, written as `nvidia-smi --query-gpu=pci.bus_id`
++prints it (`00000000:01:00.0`) or as CUDA does (`0000:01:00.0`). `NULL` takes the first GPU. The
++device is looked up without creating a context on any other GPU, so another GPU that is full does
++not get in the way. An unknown bus ID fails, with the reason in `breeze_last_error`.
++
+ ### `breeze_free`
+ 
+ ```c
+@@ -145,6 +180,24 @@ int breeze_generate_wav(breeze_context * ctx, const breeze_request * req,
+ Same as `breeze_generate` but buffers everything and writes a 16 bit PCM WAV.
+ Returns `0` on success.
+ 
++### `breeze_voice_encode`
++
++```c
++breeze_voice * breeze_voice_encode(breeze_context * ctx, const float * audio, int len,
++                                   const char * text);
++```
++
++Encodes a mono reference clip at the model sample rate together with its exact transcript.
++Returns `NULL` on failure; `breeze_last_error` says why.
++
++### `breeze_voice_free`
++
++```c
++void breeze_voice_free(breeze_voice * voice);
++```
++
++Releases a voice. `NULL` is a no-op.
++
+ ### `breeze_last_error`
+ 
+ ```c
+diff --git a/include/breeze/breeze.h b/include/breeze/breeze.h
+index 51ec9b7..fc9fd08 100644
+--- a/include/breeze/breeze.h
++++ b/include/breeze/breeze.h
+@@ -19,6 +19,13 @@ extern "C" {
+ 
+ typedef struct breeze_context breeze_context;
+ 
++// a reference clip encoded once by breeze_voice_encode, reusable across requests and contexts
++typedef struct breeze_voice breeze_voice;
++
++// a message from the library or its ggml backend. level follows enum ggml_log_level: 1 debug,
++// 2 info, 3 warn, 4 error, 5 continues the previous message
++typedef void (*breeze_log_cb)(int level, const char * text, void * user);
++
+ // return 0 to continue, non-zero to stop generation
+ typedef int (*breeze_audio_cb)(const float * samples, int n_samples, void * user);
+ 
+@@ -37,9 +44,26 @@ typedef struct {
+     int top_k;
+     float top_p;
+     float repetition_penalty;
++    // when set, replaces ref_audio and ref_text and skips encoding the reference
++    const breeze_voice * voice;
++    // the piece spoken just before this text, as `spoken` returned it: the new text is generated as
++    // its continuation, carrying the delivery across the seam. needs a reference (voice or ref_*)
++    const breeze_voice * previous;
++    // when set, receives the text and codes of what this call spoke (its last piece when the text
++    // was split), for the next call's `previous`; NULL when nothing was spoken to the end. Free it
++    // with breeze_voice_free. Setting either field also chains the pieces of a split text
++    breeze_voice ** spoken;
+ } breeze_request;
+ 
++// Sends every message ggml prints (device setup, load, warnings, errors) to `cb` instead of stderr.
++// NULL restores the default. Call before breeze_init to catch the device and load messages.
++BREEZE_API void breeze_set_log(breeze_log_cb cb, void * user);
++
+ BREEZE_API breeze_context * breeze_init(const char * gguf_path, int use_gpu);
++// as breeze_init, on the gpu at `pci_bus_id` (e.g. "00000000:01:00.0", as nvidia-smi prints it);
++// NULL takes the first gpu. The device is found without creating a context on any other gpu, so a
++// full gpu beside it is harmless
++BREEZE_API breeze_context * breeze_init_on(const char * gguf_path, int use_gpu, const char * pci_bus_id);
+ BREEZE_API void breeze_free(breeze_context * ctx);
+ BREEZE_API int breeze_sample_rate(breeze_context * ctx);
+ 
+@@ -53,6 +77,12 @@ BREEZE_API int breeze_generate_wav(breeze_context * ctx, const breeze_request *
+ 
+ BREEZE_API const char * breeze_last_error(void);
+ 
++// Encodes a mono 24 kHz reference clip with its exact transcript. Passing the result as a request's
++// `voice` skips the encode, which is most of the wait before first audio. NULL on failure.
++BREEZE_API breeze_voice * breeze_voice_encode(breeze_context * ctx, const float * audio, int len,
++                                              const char * text);
++BREEZE_API void breeze_voice_free(breeze_voice * voice);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/include/breeze/common.h b/include/breeze/common.h
+index a68705c..5144b9a 100644
+--- a/include/breeze/common.h
++++ b/include/breeze/common.h
+@@ -17,7 +17,8 @@ struct Backend {
+     ggml_gallocr_t alloc = nullptr;
+     bool is_gpu = false;
+ 
+-    void init(bool prefer_gpu);
++    // pci_bus_id picks the gpu, empty takes the first
++    void init(bool prefer_gpu, const std::string & pci_bus_id = "");
+     void free();
+     const char * name() const;
+ };
+diff --git a/include/breeze/generation.h b/include/breeze/generation.h
+index ef280b6..dd9c5c3 100644
+--- a/include/breeze/generation.h
++++ b/include/breeze/generation.h
+@@ -24,6 +24,13 @@ struct GenRequest {
+     // which is most of the wait before the first audio comes out
+     std::vector<int> ref_codes;
+     int ref_frames = 0;
++    // the piece spoken just before this text, as text and generated codes. it follows the reference
++    // as an earlier turn, so delivery carries on across separately generated pieces
++    std::vector<int> prev_codes;
++    int prev_frames = 0;
++    std::string prev_text;
++    // each piece of a split text follows the one before it the same way
++    bool chain = false;
+     float cfg_scale = 1.0f;
+     int seed = 42;
+     // sampling. zero on any of these keeps whatever the gguf was built with
+@@ -93,8 +100,10 @@ struct GenTimings {
+ class GenScheduler;
+ 
+ // a stream runs inline when no scheduler is passed
++// `last`, when given, receives the final piece spoken, empty when generation was stopped
++struct ChunkRef;
+ void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const AudioCallback & cb,
+-              GenTimings * timings = nullptr, GenScheduler * sched = nullptr);
++              GenTimings * timings = nullptr, GenScheduler * sched = nullptr, ChunkRef * last = nullptr);
+ 
+ // long enough that a normal request doesnt grow the graph allocator again
+ const char * warm_up_text();
+@@ -192,10 +201,14 @@ public:
+     // with no clip to clone the first piece becomes the reference, so it wants to stay short
+     bool needs_anchor() const { return m_codes.empty(); }
+ 
++    // the most recent piece spoken to the end
++    const ChunkRef & last() const { return m_last; }
++
+ private:
+     BreezeModel * m_model = nullptr;
+     MimiCodec * m_codec = nullptr;
+     GenRequest m_req;
++    ChunkRef m_last;
+     std::vector<int> m_codes;
+     std::string m_text;
+     int m_frames = 0;
+diff --git a/include/breeze/model.h b/include/breeze/model.h
+index 1eb588e..d8094a4 100644
+--- a/include/breeze/model.h
++++ b/include/breeze/model.h
+@@ -12,6 +12,8 @@ namespace breeze {
+ 
+ struct BreezeModel {
+     Backend backend;
++    // the gpu to load onto by pci bus id, empty for the first one
++    std::string gpu_pci_bus_id;
+     // only used to offload text-encoder weights or embedding lookup
+     Backend cpu;
+     bool te_cpu = false;
+diff --git a/src/c_api.cpp b/src/c_api.cpp
+index 9870790..0ee1726 100644
+--- a/src/c_api.cpp
++++ b/src/c_api.cpp
+@@ -1,6 +1,7 @@
+ #include "breeze/breeze.h"
+ #include "breeze/audio.h"
+ #include "breeze/generation.h"
++#include "ggml.h"
+ 
+ #include <exception>
+ #include <string>
+@@ -13,7 +14,25 @@ struct breeze_context {
+     MimiCodec codec;
+ };
+ 
++struct breeze_voice {
++    std::string text;
++    std::vector<int> codes;
++    int frames = 0;
++};
++
+ static std::string g_error;
++static breeze_log_cb g_log = nullptr;
++static void * g_log_user = nullptr;
++
++static void forward_log(enum ggml_log_level level, const char * text, void *) {
++    if (g_log) g_log((int) level, text, g_log_user);
++}
++
++void breeze_set_log(breeze_log_cb cb, void * user) {
++    g_log = cb;
++    g_log_user = user;
++    ggml_log_set(cb ? forward_log : nullptr, nullptr);
++}
+ 
+ static GenRequest to_req(const breeze_request * r) {
+     GenRequest g;
+@@ -22,6 +41,18 @@ static GenRequest to_req(const breeze_request * r) {
+     g.ref_text = r->ref_text ? r->ref_text : "";
+     if (r->ref_audio && r->ref_audio_len > 0)
+         g.ref_audio.assign(r->ref_audio, r->ref_audio + r->ref_audio_len);
++    if (r->voice) {
++        g.ref_text = r->voice->text;
++        g.ref_codes = r->voice->codes;
++        g.ref_frames = r->voice->frames;
++        g.ref_audio.clear();
++    }
++    if (r->previous) {
++        g.prev_text = r->previous->text;
++        g.prev_codes = r->previous->codes;
++        g.prev_frames = r->previous->frames;
++    }
++    g.chain = r->previous || r->spoken;
+     g.cfg_scale = r->cfg_scale > 0 ? r->cfg_scale : 1.0f;
+     g.seed = r->seed;
+     g.max_new_tokens = r->max_new_tokens;
+@@ -34,7 +65,12 @@ static GenRequest to_req(const breeze_request * r) {
+ }
+ 
+ breeze_context * breeze_init(const char * gguf_path, int use_gpu) {
++    return breeze_init_on(gguf_path, use_gpu, nullptr);
++}
++
++breeze_context * breeze_init_on(const char * gguf_path, int use_gpu, const char * pci_bus_id) {
+     breeze_context * c = new breeze_context();
++    c->model.gpu_pci_bus_id = pci_bus_id ? pci_bus_id : "";
+     try {
+         if (!c->model.load(gguf_path, use_gpu != 0)) {
+             g_error = "failed to load model";
+@@ -62,11 +98,20 @@ int breeze_sample_rate(breeze_context * ctx) {
+ }
+ 
+ int breeze_generate(breeze_context * ctx, const breeze_request * req, breeze_audio_cb cb, void * user) {
++    if (req->spoken) *req->spoken = nullptr;
+     try {
+         GenRequest g = to_req(req);
++        ChunkRef last;
+         generate(ctx->model, ctx->codec, g, [&](const float * s, int n) {
+             return cb ? cb(s, n, user) == 0 : true;
+-        });
++        }, nullptr, nullptr, req->spoken ? &last : nullptr);
++        if (req->spoken && last.n_frames > 0) {
++            breeze_voice * v = new breeze_voice();
++            v->text = std::move(last.text);
++            v->codes = std::move(last.codes);
++            v->frames = last.n_frames;
++            *req->spoken = v;
++        }
+     } catch (const std::exception & e) {
+         g_error = e.what();
+         return 1;
+@@ -97,3 +142,19 @@ int breeze_generate_wav(breeze_context * ctx, const breeze_request * req, const
+ const char * breeze_last_error(void) {
+     return g_error.c_str();
+ }
++
++breeze_voice * breeze_voice_encode(breeze_context * ctx, const float * audio, int len, const char * text) {
++    try {
++        breeze_voice * v = new breeze_voice();
++        v->text = text ? text : "";
++        v->codes = ctx->codec.encode(std::vector<float>(audio, audio + len), v->frames);
++        return v;
++    } catch (const std::exception & e) {
++        g_error = e.what();
++        return nullptr;
++    }
++}
++
++void breeze_voice_free(breeze_voice * voice) {
++    delete voice;
++}
+diff --git a/src/common.cpp b/src/common.cpp
+index d619f3e..168a038 100644
+--- a/src/common.cpp
++++ b/src/common.cpp
+@@ -5,11 +5,48 @@
+ #include <cstring>
+ #include <stdexcept>
+ 
++#include <cctype>
++#include <cstdlib>
++#include <string>
++
++#ifdef BREEZE_HAS_CUDA
++// from cuda_runtime_api.h, which this file does not otherwise need. a device query: unlike asking a
++// device for its memory, it creates no context there, so it works on a gpu that is full
++extern "C" int cudaDeviceGetPCIBusId(char * pci_bus_id, int len, int device);
++#endif
++
+ namespace breeze {
+ 
+-void Backend::init(bool prefer_gpu) {
++// "0000:01:00.0" and nvidia-smi's "00000000:01:00.0" name the same device: the domain is compared
++// as a number, the rest as text, ignoring case
++static bool same_pci_bus(std::string a, std::string b) {
++    for (std::string * s : { &a, &b })
++        for (char & c : *s) c = (char) tolower((unsigned char) c);
++    const size_t ca = a.find(':'), cb = b.find(':');
++    if (ca == std::string::npos || cb == std::string::npos) return a == b;
++    return strtoul(a.substr(0, ca).c_str(), nullptr, 16) == strtoul(b.substr(0, cb).c_str(), nullptr, 16) &&
++           a.substr(ca) == b.substr(cb);
++}
++
++// the cuda device at `pci_bus_id`, found without touching any device
++static ggml_backend_t init_gpu_at(const std::string & pci_bus_id) {
++#ifdef BREEZE_HAS_CUDA
++    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
++        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
++        const char * name = ggml_backend_dev_name(dev);
++        if (ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_GPU || strncmp(name, "CUDA", 4) != 0) continue;
++        char bus[32] = {};
++        if (cudaDeviceGetPCIBusId(bus, sizeof(bus), atoi(name + 4)) != 0) continue;
++        if (same_pci_bus(bus, pci_bus_id)) return ggml_backend_dev_init(dev, nullptr);
++    }
++#endif
++    throw std::runtime_error("no CUDA device at PCI bus " + pci_bus_id);
++}
++
++void Backend::init(bool prefer_gpu, const std::string & pci_bus_id) {
+     if (prefer_gpu) {
+-        backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, nullptr);
++        backend = pci_bus_id.empty() ? ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, nullptr)
++                                     : init_gpu_at(pci_bus_id);
+         if (!backend) backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU, nullptr);
+         is_gpu = backend != nullptr;
+     }
+@@ -46,6 +83,7 @@ void KVCache::init(Backend & be, int n_layer, int hd, int nkv, int ms, int nb) {
+         v[i] = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, hd, nkv, ms * nb);
+     }
+     buffer = ggml_backend_alloc_ctx_tensors(ctx, be.backend);
++    if (!buffer) throw std::runtime_error("could not allocate the attention cache: out of GPU memory");
+ }
+ 
+ void KVCache::free() {
+diff --git a/src/generation.cpp b/src/generation.cpp
+index 531291d..b4a6441 100644
+--- a/src/generation.cpp
++++ b/src/generation.cpp
+@@ -37,8 +37,20 @@ static std::vector<Seg> build_segments(BreezeModel & m, const GenRequest & r, co
+         a.n_frames = ref_T;
+         a.eos = true;
+         segs.push_back(a);
++        if (r.prev_frames > 0) {
++            segs.push_back(text_seg(m, spk + r.prev_text));
++            Seg p;
++            p.is_text = false;
++            p.codes = r.prev_codes;
++            p.n_frames = r.prev_frames;
++            p.eos = true;
++            segs.push_back(p);
++        }
+     }
+-    std::string tail = cond ? spk + "<ins_bos>" + r.instruction + "<ins_eos>" + text : spk + text;
++    // An empty instruction is the reference implementation's plain clone template (ref_clone_tata).
++    std::string tail = cond && !r.instruction.empty()
++                           ? spk + "<ins_bos>" + r.instruction + "<ins_eos>" + text
++                           : spk + text;
+     segs.push_back(text_seg(m, tail));
+     return segs;
+ }
+@@ -368,6 +380,14 @@ bool GenSession::speak(const std::string & text, const AudioCallback & cb, GenTi
+         ok = !job.stopped;
+     }
+     m_piece++;
++    if (ok && job.out.n_frames > 0) {
++        m_last = job.out;
++        if (m_req.chain) {
++            m_req.prev_codes = job.out.codes;
++            m_req.prev_frames = job.out.n_frames;
++            m_req.prev_text = job.out.text;
++        }
++    }
+     // the opening piece stands in as the reference when there was no clip to clone
+     if (ok && m_codes.empty() && job.out.n_frames > 0) {
+         m_codes = std::move(job.out.codes);
+@@ -380,7 +400,7 @@ bool GenSession::speak(const std::string & text, const AudioCallback & cb, GenTi
+ // long text is generated piece by piece, each one carrying the same reference so the voice does
+ // not change at the seams
+ void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const AudioCallback & cb,
+-              GenTimings * timings, GenScheduler * sched) {
++              GenTimings * timings, GenScheduler * sched, ChunkRef * last) {
+     GenTimings sink;
+     GenTimings & tm = timings ? *timings : sink;
+ 
+@@ -395,6 +415,7 @@ void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const
+ 
+     for (const std::string & part : parts)
+         if (!s.speak(part, cb, &tm)) return;
++    if (last) *last = s.last();
+ }
+ 
+ const char * warm_up_text() {
+diff --git a/src/model.cpp b/src/model.cpp
+index 9ac1c97..041351f 100644
+--- a/src/model.cpp
++++ b/src/model.cpp
+@@ -10,7 +10,7 @@
+ namespace breeze {
+ 
+ bool BreezeModel::load(const std::string & path, bool prefer_gpu, bool want_te_cpu) {
+-    backend.init(prefer_gpu);
++    backend.init(prefer_gpu, gpu_pci_bus_id);
+     const char * te = std::getenv("BREEZE_TE_CPU");
+     if (te && *te && strcmp(te, "0") != 0) want_te_cpu = true;
+     te_cpu = backend.is_gpu && want_te_cpu;

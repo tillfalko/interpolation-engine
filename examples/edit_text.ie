@@ -1,0 +1,16 @@
+draft = """
+    Name: Jonathan
+    Age: 30
+    Occupation: Pilot
+"""
+
+label(confirm)
+print(text="Thank you for filling out this form. Please confirm if the following is accurate:\n{draft}")
+
+choice = user_choice(list=[Accurate "Not Accurate"])
+
+clear()
+{choice} ?("Not Accurate") { draft = user_edit(item = '{draft}') goto(confirm) }
+
+
+print(text="Application successful. Thank you for your time.")

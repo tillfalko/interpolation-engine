@@ -1,0 +1,7 @@
+.. A `&` (wait) runs every branch to completion, so a branch's write is available afterward.
+{
+    sleep(seconds = 1)
+} & {
+    foo = "1"
+}
+print(text = "{foo}")

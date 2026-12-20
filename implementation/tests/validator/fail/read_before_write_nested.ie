@@ -1,0 +1,12 @@
+.. `ghost` is read deep inside nested match branches and assigned nowhere.
+x = a
+{x} ?(
+    "a" : {
+        y = b
+        {y} ?(
+            "b" : print(text = "{ghost}")
+            "*" : { }
+        )
+    }
+    "*" : { }
+)

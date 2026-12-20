@@ -1,0 +1,3 @@
+.. A command with a closed argument set rejects an unrecognized argument (here a typo of `chars`),
+.. instead of silently ignoring it. `chat` is exempt because it forwards arbitrary params.
+result = strip(text="  hi  " charss=" ")

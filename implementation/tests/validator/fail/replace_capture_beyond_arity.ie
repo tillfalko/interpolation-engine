@@ -1,0 +1,6 @@
+.. The replacement pattern has one wildcard, so {2} in its value can never be set.
+s = "hello"
+s = "{s}" @@(
+    "*" : "{2}"
+)
+print(text = "{s}")

@@ -1,0 +1,6 @@
+.. `add` returns a value, so it must be called with an output name.
+.. Calling it as a bare statement discards that output and is rejected.
+define add(a, b) atom{
+    return(#({a} + {b}))
+}
+add(a = "1", b = "2")

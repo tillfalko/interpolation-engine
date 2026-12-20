@@ -1,0 +1,5 @@
+.. await_insert blocks until the key is non-empty, so afterwards it is provably defined — even when
+.. the key is written only by a concurrent sibling branch. The following `{got}` interpolation is
+.. therefore valid inside the awaiting branch.
+{ got = "value" } & { await_insert(got)
+  print(text = "{got}\n") }

@@ -1,0 +1,3 @@
+.. A misspelled style name is not a reserved style, so it falls back to an ordinary key lookup and
+.. is rejected as an undefined insert -- the same way other literal typos are caught.
+print(text="{REED} oops")

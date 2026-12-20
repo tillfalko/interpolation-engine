@@ -1,0 +1,4 @@
+.. `+` as the output name discards the result: the command runs for its effect and stores nothing.
++ = user_input(prompt = "press enter to continue: ")
+print(text = "moving on")
+save_states()

@@ -1,0 +1,3 @@
+.. `user_input` produces an output; called as a bare statement it has no name to bind, so the
+.. analyzer rejects it (with a message about assigning an output name, not a raw field name).
+user_input(prompt = "name? ")

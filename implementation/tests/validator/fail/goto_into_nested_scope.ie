@@ -1,0 +1,5 @@
+goto(inner)
+loop{
+    label(inner)
+    print(text="x")
+}

@@ -1,0 +1,5 @@
+.. await_empty mirrors await_insert: the awaited key may be written by a concurrent sibling branch.
+.. Here one branch sets then clears `flag`; the other waits for it to go empty. Both are legal.
+{ flag = "go"
+  flag = "" } & { await_empty(flag)
+  print(text = "cleared\n") }

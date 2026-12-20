@@ -1,0 +1,5 @@
+.. Rich text (text carrying a blob) has no plain-string form, so a pure-text field rejects it.
+img = open(uri = "photo.jpg")
+caption = "Look at this {img}"
+n = #({caption})
+save_states()

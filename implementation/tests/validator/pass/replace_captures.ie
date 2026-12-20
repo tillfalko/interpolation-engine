@@ -1,0 +1,7 @@
+.. A replacement value may use the captures its own pattern binds.
+s = "hello world"
+s = "{s}" @@(
+    "* *" : "{2} {1}"
+    "*"   : "{1}"
+)
+print(text = "{s}")

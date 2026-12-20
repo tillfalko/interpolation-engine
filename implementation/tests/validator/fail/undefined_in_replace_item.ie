@@ -1,0 +1,7 @@
+.. `maybe` is never assigned. A replace item is no longer a lenient context, so interpolating an
+.. unassigned key here is a static error.
+out = "{maybe}" @@(
+    ""  : "was empty"
+    "*" : "{1}"
+)
+print(text = "{out}")

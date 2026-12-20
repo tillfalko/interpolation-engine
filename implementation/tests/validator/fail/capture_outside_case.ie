@@ -1,0 +1,2 @@
+.. {1} is a capture group, but no match/replace case is in effect here.
+print(text = "{1}")

@@ -1,0 +1,8 @@
+.. `result` is assigned in only one branch, so it is NOT guaranteed after the match — reading it
+.. afterwards can still be the empty string.
+x = a
+{x} ?(
+    "a" : result = one
+    "*" : { }
+)
+print(text = "{result}")

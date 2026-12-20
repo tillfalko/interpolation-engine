@@ -1,0 +1,5 @@
+loop{
+    print(text="hi")
+    goto(done)
+}
+label(done)

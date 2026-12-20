@@ -1,0 +1,4 @@
+.. Inline style keys are reserved specials (like ARG1/HH:MM): named colors, text attributes, RESET,
+.. and upper-case hex codes. They need no definition and color is no longer a print argument.
+print(text="{BOLD}{RED}very{RESET} important, pay {#FFAA00}attention{RESET}")
+print(text="plain is fine")

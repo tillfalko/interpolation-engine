@@ -1,0 +1,6 @@
+.. The pattern binds only {1} and {2}; {3} can never be set.
+text = "a,b"
+{text} ?(
+    "*,*" : print(text = "{3}")
+    "*"   : { }
+)

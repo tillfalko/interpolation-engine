@@ -1,0 +1,12 @@
+.. Regression: a leading `}` (and the later stray `)}`/`}`) has no matching opener. This once made
+.. the statement loop spin forever, growing `order` without bound. The parser must now reject it.
+} | last_output_used_tools,history = (last_output_used_tools,history) loop{
+    {last_output_used_tools} ?(
+        no: {
+        }
+        yes: {
+        }
+    )
+    }
+    )}
+}

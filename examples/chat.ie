@@ -1,0 +1,35 @@
+url = user_input(prompt="""
+   Please enter the URL the the LLM generation API you are using. It should be OpenAI API compatible.
+   > 
+   """)
+url = "http://127.0.0.1:8080/v1/chat/completions"
+
+
+model = user_input(prompt="""
+   Please enter the name of the model you are trying to use.
+   > 
+   """)
+
+key = user_input(prompt="""
+   Please enter your key / token to this API.
+   > 
+   """)
+
+conversation = []
+generation_args(
+    model = {model}
+    api_url = {url}
+    api_key = {key}
+)
+
+
+print(text="Setup complete. Let's test it by sending your first message.")
+loop{
+    message = user_input(prompt="> ")
+    print(text="{YELLOW}\n{message}\n") .. The first \n is added because LLM outputs don't need to end on a newline.
+    conversation = list_append(list={conversation} item=(role=user content={message}))
+    (output=response ++) = chat(
+        messages = {conversation}
+    )
+    conversation = list_append(list={conversation} item=(role=assistant content={response}))
+}

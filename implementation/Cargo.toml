@@ -1,0 +1,65 @@
+[package]
+name = "interpolation-engine"
+version = "0.1.0"
+edition = "2024"
+description = "Runs programs written in interpolation-language"
+license = "MIT"
+repository = "https://github.com/tillfalko/interpolation-engine"
+autobins = false
+
+[[bin]]
+name = "interpolation-engine"
+path = "src/main.rs"
+
+[[bin]]
+name = "terminal_capture"
+path = "src/bin/terminal_capture.rs"
+
+[dependencies]
+anyhow = "1.0"
+mimalloc = "0.1"
+base64 = "0.22"
+clap = { version = "4.5", features = ["derive"] }
+crossterm = "0.27"
+eventsource-stream = "0.2"
+futures = "0.3"
+image = "0.25"
+chrono = { version = "0.4", features = ["clock"] }
+regex = "1.10"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+shellexpand = "3.1"
+tokio = { version = "1.36", features = ["full"] }
+tokio-util = "0.7"
+which = "6.0"
+async-recursion = "1.1"
+axum = { version = "0.7", optional = true }
+bytes = { version = "1.6", optional = true }
+tokio-stream = { version = "0.1", features = ["sync"], optional = true }
+unicode-width = "0.2"
+nix = { version = "0.30", features = ["term", "fs", "poll", "process", "signal"] }
+vt100 = "0.16"
+libloading = { version = "0.9.0", optional = true }
+hound = { version = "3.5", optional = true }
+rubato = { version = "0.16", optional = true }
+rust_decimal = { version = "1.43.0", features = ["maths"] }
+
+[features]
+default = ["tts", "edit-pairs"]
+# Playing audio through the browser page: `speak` with audio blobs, and whatever `tts` synthesizes.
+audio = ["dep:axum", "dep:bytes", "dep:tokio-stream", "dep:hound", "dep:rubato"]
+# Speech synthesis for `speak` and chat voice output: Breeze TTS 2 through libbreeze, loaded at run
+# time (`BREEZE_LIB_PATH`; build it with scripts/build-libbreeze.sh), on an NVIDIA GPU.
+tts = ["audio", "dep:libloading", "reqwest/blocking"]
+# The `--edit-pairs-file` option.
+edit-pairs = []
+
+[dev-dependencies]
+proptest = "1.5"
+criterion = "0.5"
+
+[[bench]]
+name = "engine"
+harness = false

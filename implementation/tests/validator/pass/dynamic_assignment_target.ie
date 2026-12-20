@@ -1,0 +1,5 @@
+.. An assignment target may be a dynamic key built from an interpolation (`{foo}_b`), not only a
+.. static name. It parses without quoting and validates. (Reading the dynamically-named key back is
+.. not statically provable — the same as any dynamic key — so this fixture only writes it.)
+foo = a
+{foo}_b = 2

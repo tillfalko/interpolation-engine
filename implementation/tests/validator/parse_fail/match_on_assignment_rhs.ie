@@ -1,0 +1,3 @@
+.. A match is a statement that runs tasks; it does not produce a value, so it cannot be assigned.
+.. The parser must reject this (the assignment consumes the subject and orphans the `?(`).
+x = {first} ?( 'turbo' : 'true' 'normal' : 'false' )

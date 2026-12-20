@@ -1,0 +1,15 @@
+.. Example for how images work in Interpolation-Engine.
+.. Asks for an image path, loads it as a blob with `open`, and displays it. On a
+.. terminal that supports the kitty graphics protocol (e.g. kitty, ghostty) the image
+.. renders inline; on any other terminal a `[image: <path>]` placeholder is shown
+.. instead, so the program is always legible.
+
+path = user_input(prompt = "Enter the path to an image: ")
+img = open(uri = "{path}")
+
+clear()
+print(text = "Image:\n{img}")
+
++ = user_input(prompt = "\nPress enter to continue. ")
+.. Images can be options.
++ = user_choice(list = ["{img@10%}", "{img@20%}"])

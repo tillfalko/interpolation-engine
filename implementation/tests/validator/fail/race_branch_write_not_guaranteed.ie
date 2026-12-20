@@ -1,0 +1,8 @@
+.. `foo` is written only in one branch of a race. The other branch can win and cancel it, so foo is
+.. not guaranteed afterward — a static error.
+{
+    sleep(seconds = 1)
+} | {
+    foo = "1"
+}
+print(text = "{foo}")

@@ -1,0 +1,4 @@
+.. await_insert on a key assigned nowhere reachable (here a typo for `ready`) is a static error —
+.. the same typo protection a plain interpolation gets.
+{ ready = "1" } & { await_insert(reddy)
+  print(text = "go\n") }

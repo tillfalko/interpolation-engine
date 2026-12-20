@@ -1,0 +1,3 @@
+.. `+ = …` stores nothing, so `+` is no key that can be read back.
++ = user_input(prompt = "press enter to continue: ")
+print(text = "{+}")

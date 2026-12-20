@@ -1,0 +1,7 @@
+.. Names that only *resemble* reserved ones stay ordinary, retrievable keys: `ARGUMENT` is not
+.. `ARG`+digits, `REDO` is not the style key `RED`, and a normal key is unaffected. These must NOT
+.. be flagged as reserved-write errors.
+ARGUMENT = alpha
+REDO = beta
+greeting = hello
+print(text = "{ARGUMENT} {REDO} {greeting}")

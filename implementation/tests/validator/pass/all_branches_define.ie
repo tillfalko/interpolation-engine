@@ -1,0 +1,7 @@
+.. A key written in EVERY branch of a match is available after the match.
+x = a
+{x} ?(
+    "a" : result = one
+    "*" : result = two
+)
+print(text = "{result}")

@@ -1,0 +1,11 @@
+.. The only way past the race is the second branch winning (the first always gotos away), and that
+.. branch assigns `foo`, so it is defined on every path that reaches the read. The first branch
+.. awaits `foo` — written by its concurrent sibling — which is a legitimate cross-branch await.
+{
+    await_insert(foo)
+    goto(done)
+} | {
+    foo = "1"
+}
+print(text = "{foo}")
+label(done)

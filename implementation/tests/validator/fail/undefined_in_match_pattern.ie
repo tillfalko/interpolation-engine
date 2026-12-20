@@ -1,0 +1,7 @@
+.. A key interpolated into a match *pattern* (not just the subject) must also be provably assigned.
+.. `expected` is never assigned, so this is a static error.
+subject = "hello"
+{subject} ?(
+    "{expected}" : print(text = "matched")
+    "*"          : print(text = "fallback")
+)

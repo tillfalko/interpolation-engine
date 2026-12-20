@@ -1,0 +1,6 @@
+.. A function that never calls `return` is side-effect-only, so it may be called as a bare
+.. statement with no output name.
+define log_line(text) atom{
+    print(text = "{text}\n")
+}
+log_line(text = "hello")

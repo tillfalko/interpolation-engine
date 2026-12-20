@@ -1,0 +1,3 @@
+.. A style key (`RED`, `BOLD`, `#FFAA00`, …) resolves to an ANSI escape, never a stored value, so
+.. assigning one is rejected: `{RED}` could never read `hi` back.
+RED = hi

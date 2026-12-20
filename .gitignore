@@ -1,0 +1,11 @@
+
+# Rust build artifacts
+/implementation/target/
+
+# Runtime / capture artifacts
+/implementation/captures/
+*.log
+
+# Local TTS model assets
+/tts_voices/*.onnx
+/tts_voices/*.onnx.json

@@ -1,0 +1,3 @@
+.. `{}` reads the key named by the empty string, an ordinary key that is assigned nowhere here.
+x = "prefix {} suffix"
+print(text = "{x}")

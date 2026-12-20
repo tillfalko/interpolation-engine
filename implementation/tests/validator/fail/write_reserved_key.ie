@@ -1,0 +1,4 @@
+.. Assigning a key whose name interpolation reserves stores a value that `{name}` can never read
+.. back (it resolves to the reserved meaning instead). A capture-group name (`1`) is one such case;
+.. the destructuring `[ 1 2 ] = ...` binds two of them.
+[ 1 2 ] = [ first, second ]

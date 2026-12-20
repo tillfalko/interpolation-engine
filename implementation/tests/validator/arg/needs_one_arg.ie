@@ -1,0 +1,2 @@
+.. References {ARG1}: valid only when at least one program argument is supplied at start-up.
+print(text = "the argument is {ARG1}")

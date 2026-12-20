@@ -1,0 +1,3 @@
+.. A key assigned before it is read is fine.
+greeting = hello
+print(text = "{greeting} world")

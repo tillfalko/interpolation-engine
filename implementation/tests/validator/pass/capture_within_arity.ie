@@ -1,0 +1,6 @@
+.. A two-wildcard pattern binds {1} and {2}.
+text = "a,b"
+{text} ?(
+    "*,*" : print(text = "{1} and {2}")
+    "*"   : { }
+)

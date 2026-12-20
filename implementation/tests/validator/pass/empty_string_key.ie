@@ -1,0 +1,3 @@
+.. The empty string is an ordinary key name.
+'' = hello
+print(text = "{}")

@@ -1,0 +1,6 @@
+.. `maybe` is never assigned. A match subject is no longer a lenient context, so interpolating an
+.. unassigned key here is a static error (this is what catches a typo'd subject).
+{maybe} ?(
+    ""  : print(text = "empty")
+    "*" : print(text = "non-empty")
+)

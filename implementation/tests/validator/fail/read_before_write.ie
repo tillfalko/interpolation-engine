@@ -1,0 +1,4 @@
+.. `foo` is read before it is assigned. At that point it can only be the empty string. (fail2)
++ = user_choice(description = "New iteration! {foo}", list = ["Dismiss"])
+foo = "hey"
+save_states()

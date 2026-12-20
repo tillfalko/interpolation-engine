@@ -1,0 +1,4 @@
+.. `new` is never assigned anywhere — interpolating it is a bug.
+generation_args()
++ = user_choice(description = "New iteration! {new}", list = ["Dismiss"])
+save_states()

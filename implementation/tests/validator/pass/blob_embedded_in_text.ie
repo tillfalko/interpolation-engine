@@ -1,0 +1,8 @@
+.. A blob interpolated into surrounding text produces a rich-text value (a string carrying the
+.. image). It can be stored, interpolated into more text, and then displayed or sent to chat.
+img = open(uri = "photo.jpg")
+caption = "Look at this {img} — nice, right?"
+more = "{caption} (and again {img})"
+print(text = "{more}")
+chosen = user_input(prompt = "{caption}")
+save_states()

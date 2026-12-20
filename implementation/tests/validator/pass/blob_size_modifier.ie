@@ -1,0 +1,3 @@
+.. `{img@50%}` reads the blob `img`; the `@50%` is a display-size modifier, not part of the key.
+img = open(uri = "/tmp/x.png")
+choice = user_choice(list = ["{img@50%}", "{img@20%}"])

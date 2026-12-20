@@ -1,0 +1,8 @@
+.. `foo` is written only inside a scoped proc, so it never reaches the top level. Reading it
+.. at the top level is a bug. (fail1) `b` is seeded first so the only error is the leak.
+b = "input"
+a = (b){
+    foo = "hey"
+}
++ = user_choice(description = "New iteration! {foo}", list = ["Dismiss"])
+save_states()

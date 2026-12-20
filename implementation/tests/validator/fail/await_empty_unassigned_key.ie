@@ -1,0 +1,3 @@
+.. await_empty gets the same reachability check as await_insert: a key written nowhere in the
+.. program is rejected as a probable typo.
+await_empty(neverwritten)
